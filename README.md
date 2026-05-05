@@ -73,8 +73,25 @@ clipify/
 │   ├── build_pan.py   # ffmpeg crop x-expression with hard cuts
 │   ├── build_ass.py   # opus/karaoke/minimal ASS captions from whisper JSON
 │   └── audio_align.py # find offset of a sub-clip in a longer source
+├── backend/           # local FastAPI web app
+├── frontend/          # static HTML/JS UI served by the backend
+├── requirements.txt
+├── run.sh
 └── README.md
 ```
+
+## Local web app
+
+Run a browser UI on your machine: upload a long video, describe what you want to find in plain English, pick from candidate clips, customize caption style (font, size, colors, position, animation), and download the rendered shorts.
+
+```bash
+pip install -r requirements.txt
+export ANTHROPIC_API_KEY=sk-ant-...
+./run.sh
+# open http://localhost:8000
+```
+
+Filler words (`um`, `uh`, `like`, `you know`, …) are removed automatically by default.
 
 ## License
 

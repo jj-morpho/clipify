@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Clipify</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <h1>Clipify</h1>
+    <p class="tagline">upload long-form video → describe what you want → get captioned shorts</p>
+  </header>
+
+  <main>
+    <section id="step-upload" class="step active">
+      <h2>1. Upload</h2>
+      <label class="dropzone" for="file">
+        <input type="file" id="file" accept="video/*" hidden />
+        <span id="file-label">Click or drop a video</span>
+      </label>
+      <progress id="upload-progress" max="100" value="0" hidden></progress>
+    </section>
+
+    <section id="step-prompt" class="step">
+      <h2>2. What do you want to find?</h2>
+      <textarea id="prompt" placeholder="e.g. find the funniest moments where I roast my co-host, or the most quotable one-liners about startups"></textarea>
+      <button id="analyze-btn">Find clips</button>
+      <div id="analyze-status" class="status"></div>
+    </section>
+
+    <section id="step-clips" class="step">
+      <h2>3. Pick your clips</h2>
+      <div id="candidates"></div>
+    </section>
+
+    <section id="step-style" class="step">
+      <h2>4. Caption style</h2>
+      <div class="style-grid">
+        <label>Font name (must be installed locally)
+          <input type="text" id="fontName" value="Arial Black" />
+        </label>
+        <label>Font size
+          <input type="number" id="fontSize" value="72" min="20" max="200" />
+        </label>
+        <label>Words per line
+          <input type="number" id="wordsPerLine" value="4" min="1" max="10" />
+        </label>
+        <label>Vertical margin
+          <input type="number" id="marginV" value="200" min="0" max="1000" />
+        </label>
+        <label>Text color
+          <input type="color" id="primaryColor" value="#ffffff" />
+        </label>
+        <label>Outline color
+          <input type="color" id="outlineColor" value="#000000" />
+        </label>
+        <label>Highlight color
+          <input type="color" id="highlightColor" value="#ffe600" />
+        </label>
+        <label>Outline width
+          <input type="number" id="outlineWidth" value="4" min="0" max="20" step="0.5" />
+        </label>
+        <label>Shadow
+          <input type="number" id="shadow" value="2" min="0" max="20" step="0.5" />
+        </label>
+        <label>Position
+          <select id="alignment">
+            <option value="2" selected>Bottom center</option>
+            <option value="5">Middle center</option>
+            <option value="8">Top center</option>
+            <option value="1">Bottom left</option>
+            <option value="3">Bottom right</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="bold" checked /> Bold</label>
+        <label class="check"><input type="checkbox" id="italic" /> Italic</label>
+        <label class="check"><input type="checkbox" id="uppercase" checked /> Uppercase</label>
+        <label class="check"><input type="checkbox" id="highlightActive" checked /> Highlight active word</label>
+        <label class="check"><input type="checkbox" id="popScale" /> Pop active word</label>
+        <label class="check"><input type="checkbox" id="fadeIn" /> Fade-in</label>
+        <label class="check"><input type="checkbox" id="removeFillers" checked /> Remove filler words (um, uh, like, you know…)</label>
+      </div>
+
+      <button id="render-btn">Render selected clips</button>
+      <div id="render-status" class="status"></div>
+    </section>
+
+    <section id="step-output" class="step">
+      <h2>5. Download</h2>
+      <div id="outputs"></div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
