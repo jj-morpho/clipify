@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morpho UTM Builder</title>
+<style>
+  :root{
+    --bg:#0b0c0e; --panel:#131519; --panel2:#1a1d22; --line:#262a31;
+    --txt:#e8eaed; --dim:#9aa1ab; --faint:#6b7280;
+    --accent:#3b6df5; --accent2:#5b8cff; --ok:#3fb950; --warn:#d29922; --err:#f85149;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f7f8fa; --panel:#ffffff; --panel2:#f2f4f7; --line:#e2e6ec;
+           --txt:#12141a; --dim:#5b626d; --faint:#8b94a1; --ok:#1a7f37; --warn:#9a6700; --err:#cf222e; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font-family:ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;
+       font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 80px}
+  header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  h1{font-size:20px;font-weight:600;margin:0;letter-spacing:-.01em}
+  .sub{color:var(--dim);font-size:13px}
+  .sub a{color:var(--accent2);text-decoration:none}
+  .sub a:hover{text-decoration:underline}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .card h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
+           color:var(--dim);margin:0 0 14px}
+  label{display:block;font-size:12px;color:var(--dim);margin:0 0 5px;font-weight:500}
+  .row{margin-bottom:14px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  input,select,textarea{width:100%;background:var(--panel2);color:var(--txt);
+    border:1px solid var(--line);border-radius:7px;padding:9px 10px;font-size:13px;
+    font-family:inherit;outline:none;transition:border-color .12s}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+  input.mono{font-family:var(--mono);font-size:12.5px}
+  .hint{font-size:11.5px;color:var(--faint);margin-top:4px}
+  .hint.bad{color:var(--err)}
+  .hint.warn{color:var(--warn)}
+  .out{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+       padding:12px;font-family:var(--mono);font-size:12.5px;word-break:break-all;
+       line-height:1.65;min-height:44px}
+  .out .k{color:var(--accent2)}
+  .out .v{color:var(--ok)}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  button{background:var(--accent);color:#fff;border:0;border-radius:7px;
+         padding:8px 14px;font-size:12.5px;font-weight:550;cursor:pointer;
+         font-family:inherit;transition:opacity .12s}
+  button:hover{opacity:.87}
+  button.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  button.sm{padding:5px 9px;font-size:11.5px}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+  th{text-align:left;font-weight:600;color:var(--dim);font-size:11px;
+     text-transform:uppercase;letter-spacing:.05em;padding:7px 8px;border-bottom:1px solid var(--line)}
+  td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+  td.mono{font-family:var(--mono);font-size:11.5px;word-break:break-all}
+  .empty{color:var(--faint);font-size:12.5px;padding:18px 0;text-align:center}
+  .pill{display:inline-block;background:var(--panel2);border:1px solid var(--line);
+        border-radius:20px;padding:2px 9px;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  details{margin-top:18px}
+  summary{cursor:pointer;font-size:12px;color:var(--dim);font-weight:600;
+          text-transform:uppercase;letter-spacing:.06em;padding:6px 0}
+  .ref{font-size:12.5px;color:var(--dim);margin-top:10px}
+  .ref code{font-family:var(--mono);background:var(--panel2);padding:1px 5px;
+            border-radius:4px;color:var(--txt);font-size:11.5px}
+  .ref table{margin-top:10px}
+  .ref td{color:var(--dim)}
+  .ref td:first-child{color:var(--txt);font-family:var(--mono);font-size:11.5px;white-space:nowrap}
+  .note{border-left:2px solid var(--accent);padding:8px 0 8px 12px;margin:14px 0;
+        color:var(--dim);font-size:12.5px}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(70px);
+         background:var(--accent);color:#fff;padding:9px 18px;border-radius:8px;
+         font-size:12.5px;font-weight:550;transition:transform .22s;pointer-events:none;z-index:99}
+  .toast.on{transform:translateX(-50%) translateY(0)}
+  .len{float:right;font-family:var(--mono);font-size:11px;color:var(--faint);font-weight:400}
+  .syncbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 12px;
+           font-size:12px;color:var(--dim)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--faint);
+       margin-right:5px;vertical-align:1px}
+  .dot.on{background:var(--ok)}
+  .synpopulate{font-size:11px}
+  .sync-ok{color:var(--ok)} .sync-err{color:var(--err)} .sync-dim{color:var(--faint)}
+  #syncCfg{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+           padding:12px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Morpho UTM Builder</h1>
+  <span class="sub">Enforces the shared taxonomy so PostHog can actually group things.
+    Every link you add is appended to the
+    <a href="https://www.notion.so/morpho-labs/4d95eb4ebf164662b65b0bfb33af212b" target="_blank" rel="noopener">UTM Link Registry</a> in Notion.</span>
+</header>
+
+<div class="grid">
+
+  <!-- ============ INPUT ============ -->
+  <div class="card">
+    <h2>1 · Build the link</h2>
+
+    <div class="row">
+      <label>Destination</label>
+      <div class="row2">
+        <select id="host">
+          <option value="https://markets.morpho.org">markets.morpho.org — Fixed Rate</option>
+          <option value="https://app.morpho.org">app.morpho.org — Variable Rate</option>
+          <option value="https://morpho.org">morpho.org — Landing</option>
+          <option value="https://docs.morpho.org">docs.morpho.org — Docs</option>
+          <option value="https://data.morpho.org">data.morpho.org — Data</option>
+          <option value="__custom">Other / paste full URL…</option>
+        </select>
+        <input id="path" class="mono" placeholder="/market/0x… (optional path)">
+      </div>
+      <input id="customUrl" class="mono" style="display:none;margin-top:8px" placeholder="https://…">
+      <div class="hint" id="destHint"></div>
+    </div>
+
+    <div class="row row2">
+      <div>
+        <label>Platform → <code style="font-family:var(--mono);font-size:11px">utm_source</code></label>
+        <select id="source">
+          <option value="x">x — Twitter/X</option>
+          <option value="linkedin">linkedin</option>
+          <option value="farcaster">farcaster</option>
+          <option value="discord">discord</option>
+          <option value="telegram">telegram</option>
+          <option value="youtube">youtube</option>
+          <option value="newsletter">newsletter — own sends</option>
+          <option value="blog">blog — morpho.org/blog</option>
+          <option value="docs">docs</option>
+          <option value="press">press — earned media</option>
+          <option value="partner">partner — co-marketing</option>
+          <option value="event">event — IRL / QR</option>
+        </select>
+      </div>
+      <div>
+        <label>Type → <code style="font-family:var(--mono);font-size:11px">utm_medium</code></label>
+        <select id="medium"></select>
+        <div class="hint" id="chanHint"></div>
+      </div>
+    </div>
+
+    <div class="row row2">
+      <div>
+        <label>Campaign <span class="len" id="campLen"></span></label>
+        <input id="campaign" class="mono" list="camps" placeholder="midnight">
+        <datalist id="camps">
+          <option value="midnight">
+          <option value="marketsapp">
+          <option value="markets-v2">
+          <option value="vaults-v2">
+          <option value="coinbase">
+          <option value="robinhood">
+          <option value="base">
+          <option value="ledger">
+          <option value="world-defi">
+          <option value="deel">
+          <option value="safe">
+          <option value="customer-stories">
+          <option value="thought-leadership">
+          <option value="brand">
+        </datalist>
+        <div class="hint">Use the post's <strong style="color:var(--txt)">Typefully tag slug</strong>. Same vocabulary, no second registry.</div>
+      </div>
+      <div>
+        <label>Posted from</label>
+        <select id="account">
+          <option value="">brand (@MorphoLabs)</option>
+          <option value="paul">paul</option>
+          <option value="merlin">merlin</option>
+          <option value="intern">intern</option>
+          <option value="jj">jj</option>
+          <option value="sandro">sandro</option>
+          <option value="simon">simon</option>
+        </select>
+        <div class="hint">Folded into utm_content.</div>
+      </div>
+    </div>
+
+    <div class="row row2">
+      <div>
+        <label>Publish date</label>
+        <input type="date" id="date">
+      </div>
+      <div>
+        <label>Post slug</label>
+        <input id="slug" class="mono" placeholder="mmo-thread">
+        <div class="hint">2–4 words. Unique per post.</div>
+      </div>
+    </div>
+
+    <div class="row">
+      <label>Note <span style="color:var(--faint);font-weight:400">(registry only, not in the URL)</span></label>
+      <input id="note" placeholder="MMO announcement thread, CTA on tweet 1">
+    </div>
+
+    <div id="warnings"></div>
+  </div>
+
+  <!-- ============ OUTPUT ============ -->
+  <div class="card">
+    <h2>2 · Output</h2>
+
+    <div class="row">
+      <label>utm_content <span class="len" id="cidLen"></span></label>
+      <div class="out" id="cid"></div>
+    </div>
+
+    <div class="row">
+      <label>Tagged URL <span class="len" id="urlLen"></span></label>
+      <div class="out" id="url"></div>
+      <div class="btnrow">
+        <button onclick="copy(state.url,'Tagged URL copied')">Copy URL</button>
+        <button class="sec" onclick="copy(state.cid,'utm_content copied')">Copy utm_content</button>
+        <button class="sec" onclick="add()">Add to registry ↓</button>
+      </div>
+    </div>
+
+    <div class="note" id="shortNote"></div>
+
+    <div class="row">
+      <label>Content Calendar row <span style="color:var(--faint);font-weight:400">(tab-separated — paste into Notion/Sheets)</span></label>
+      <div class="out" id="tsv" style="font-size:11.5px"></div>
+      <div class="btnrow">
+        <button class="sec sm" onclick="copy(state.tsv,'Row copied')">Copy row</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ REGISTRY ============ -->
+<div class="card" style="margin-top:18px">
+  <h2>3 · Link registry <span class="pill" id="count">0</span></h2>
+
+  <div class="syncbar">
+    <span><span class="dot" id="syncDot"></span><span id="syncState">Notion sync: off</span></span>
+    <button class="sec sm" onclick="toggleCfg()">Configure sync</button>
+  </div>
+  <div id="syncCfg" style="display:none">
+    <label>GitHub token (fine-grained PAT, this repo only, Contents: read &amp; write)</label>
+    <input id="ghToken" class="mono" type="password" placeholder="github_pat_…">
+    <div class="hint">Stored only in this browser's localStorage. Each “Add to registry” fires a
+      <code style="font-family:var(--mono)">repository_dispatch</code> to GitHub; a GitHub Action then appends the row
+      to the Notion UTM Link Registry using the repo's <code style="font-family:var(--mono)">NOTION_TOKEN</code> secret.
+      Setup details in the <a href="https://github.com/jj-morpho/morpho-utm-builder#setup" target="_blank" rel="noopener" style="color:var(--accent2)">README</a>.</div>
+    <div class="btnrow">
+      <button class="sm" onclick="saveToken()">Save token</button>
+      <button class="sec sm" onclick="clearToken()">Clear token</button>
+    </div>
+  </div>
+
+  <div id="regWrap"><div class="empty">Nothing yet. Build a link above and hit “Add to registry”.</div></div>
+  <div class="btnrow" id="regBtns" style="display:none">
+    <button class="sec sm" onclick="copyAll()">Copy all rows (TSV)</button>
+    <button class="sec sm" onclick="dl()">Download CSV</button>
+    <button class="sec sm" onclick="clr()">Clear local list</button>
+  </div>
+  <div class="hint" style="margin-top:8px">Clearing the local list never touches rows already appended to Notion.</div>
+</div>
+
+<!-- ============ REFERENCE ============ -->
+<details open>
+  <summary>Taxonomy reference — read once, then never think about it again</summary>
+  <div class="card ref" style="margin-top:10px">
+    <p><strong style="color:var(--txt)">Everything is lowercase-kebab-case.</strong> PostHog is case-sensitive: <code>Twitter</code>, <code>twitter</code> and <code>X</code> become three separate rows in every report. The existing data already has <code>BitgetWallet</code>, <code>Trust_iOS_Browser</code> and <code>Variant Fund job board</code> sitting next to each other — that's the mess this prevents.</p>
+    <table>
+      <tr><td>utm_source</td><td>The platform the click came from. Closed vocabulary — if it's not in the dropdown, add it to the doc first.</td></tr>
+      <tr><td>utm_medium</td><td>The kind of link. Drives PostHog's Channel Type. <code>social</code> → Organic Social, <code>email</code> → Email, <code>referral</code> → Referral. Anything invented lands in Unknown.</td></tr>
+      <tr><td>utm_campaign</td><td>The <em>initiative</em>, stable across dozens of posts and channels. <code>mmo-launch</code>, not <code>mmo-tweet-3</code>. This is the unit Sandro will cohort on.</td></tr>
+      <tr><td>utm_content</td><td>The <em>individual post</em>. <code>yyyymmdd-source[-account]-slug</code>. This is the join key back to the Content Calendar row.</td></tr>
+      <tr><td>utm_term</td><td>Left empty. Reserved for paid keywords so it stays meaningful if Morpho ever runs ads.</td></tr>
+    </table>
+    <p style="margin-top:14px"><strong style="color:var(--txt)">Two rules that matter more than the naming:</strong></p>
+    <p>1. <strong style="color:var(--txt)">Never UTM-tag an internal link.</strong> morpho.org → markets.morpho.org must not carry <code>utm_*</code>. It overwrites the session's real acquisition source and inflates campaign numbers with traffic you already had. Use <code>?ref=</code> instead. The live <code>app.morpho.org / topnav / fixed-rate-cross-link</code> tag is doing exactly this today.</p>
+    <p>2. <strong style="color:var(--txt)">One link, one post.</strong> Reusing a <code>utm_content</code> across two tweets destroys the whole point.</p>
+  </div>
+</details>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---- Notion sync plumbing -------------------------------------------------
+// "Add to registry" fires a repository_dispatch on this repo; the
+// notion-sync.yml workflow appends the row to the Notion UTM Link Registry.
+const GH_OWNER = 'jj-morpho';
+const GH_REPO  = 'morpho-utm-builder';
+const LS_TOKEN = 'mutm.ghToken';
+const LS_REG   = 'mutm.registry';
+
+const PH_PROJECTS = [
+  ['https://markets.morpho.org', '127811 Markets V2'],
+  ['https://app.morpho.org',     '125634 app.morpho.org'],
+  ['https://docs.morpho.org',    '156334 Docs'],
+  ['https://data.morpho.org',    '126438 Data'],
+  ['https://morpho.org',         '126436 Landing'],
+];
+const phProject = u => (PH_PROJECTS.find(([p]) => (u||'').startsWith(p)) || [,''])[1];
+
+const MEDIA = {
+  x:['social'], linkedin:['social'], farcaster:['social'], discord:['social'],
+  telegram:['social'], youtube:['social','video'],
+  newsletter:['email'], blog:['referral','content'], docs:['referral'],
+  press:['referral'], partner:['referral'], event:['qr','referral']
+};
+const CHAN = {
+  social:'→ Organic Social', email:'→ Email', referral:'→ Referral',
+  video:'→ Organic Video', content:'→ Referral', qr:'→ Referral'
+};
+
+const $ = id => document.getElementById(id);
+const state = {url:'', cid:'', tsv:'', base:''};
+let registry = [];
+try{ registry = JSON.parse(localStorage.getItem(LS_REG) || '[]'); }catch(e){ registry = []; }
+
+const save = () => { try{ localStorage.setItem(LS_REG, JSON.stringify(registry)); }catch(e){} };
+
+const kebab = s => (s||'').toLowerCase().trim()
+  .replace(/['"]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+
+function fillMedium(){
+  const opts = MEDIA[$('source').value] || ['referral'];
+  const cur = $('medium').value;
+  $('medium').innerHTML = opts.map(o=>`<option value="${o}">${o}</option>`).join('');
+  if(opts.includes(cur)) $('medium').value = cur;
+}
+
+function render(){
+  const custom = $('host').value === '__custom';
+  $('customUrl').style.display = custom ? 'block' : 'none';
+  $('path').disabled = custom;
+
+  let base;
+  if(custom){
+    base = $('customUrl').value.trim();
+  } else {
+    let p = $('path').value.trim();
+    if(p && !p.startsWith('/')) p = '/' + p;
+    base = $('host').value + p;
+  }
+  state.base = base;
+
+  const src = $('source').value;
+  const med = $('medium').value;
+  const camp = kebab($('campaign').value);
+  const acct = $('account').value;
+  const slug = kebab($('slug').value);
+  const d = ($('date').value || '').replace(/-/g,'');
+
+  const cid = [d, src, acct, slug].filter(Boolean).join('-');
+  state.cid = cid;
+  $('cid').textContent = cid || '—';
+  $('cidLen').textContent = cid ? cid.length + ' ch' : '';
+
+  // warnings
+  const w = [];
+  if(!base) w.push(['bad','Pick a destination.']);
+  if(!camp) w.push(['bad','Campaign is required — it is the thing you will actually report on.']);
+  if(!slug) w.push(['bad','Post slug is required so this link is unique.']);
+  if($('campaign').value && $('campaign').value !== camp)
+    w.push(['warn','Campaign normalised to <code>'+camp+'</code>.']);
+  if($('slug').value && $('slug').value !== slug)
+    w.push(['warn','Slug normalised to <code>'+slug+'</code>.']);
+  if(base && /[?&]utm_/i.test(base))
+    w.push(['bad','That destination already contains utm_ params. Paste the clean URL.']);
+  if(base && /^https?:\/\/(morpho\.org|app\.morpho\.org|markets\.morpho\.org|docs\.morpho\.org|data\.morpho\.org)/.test(base)
+     && ['blog','docs'].includes(src))
+    w.push(['warn','Tagging a Morpho→Morpho link overwrites the visitor’s real source in PostHog. Use <code>?ref=</code> for internal cross-links instead.']);
+  $('warnings').innerHTML = w.map(([c,t])=>`<div class="hint ${c}">${t}</div>`).join('');
+
+  $('chanHint').innerHTML = CHAN[med] ? '<span style="color:var(--ok)">'+CHAN[med]+'</span>' : '';
+  $('campLen').textContent = camp ? camp.length + ' ch' : '';
+
+  // URL
+  let full = '';
+  if(base && camp && slug){
+    const q = new URLSearchParams();
+    q.set('utm_source', src); q.set('utm_medium', med);
+    q.set('utm_campaign', camp); q.set('utm_content', cid);
+    full = base + (base.includes('?') ? '&' : '?') + q.toString();
+  }
+  state.url = full;
+  $('url').innerHTML = full
+    ? full.replace(/([?&])(utm_[a-z]+)=([^&]*)/g,
+        (m,a,k,v)=>a+'<span class="k">'+k+'</span>=<span class="v">'+v+'</span>')
+    : '<span style="color:var(--faint)">Fill campaign + slug…</span>';
+  $('urlLen').textContent = full ? full.length + ' ch' : '';
+
+  $('shortNote').innerHTML = full
+    ? 'Short form once <code style="font-family:var(--mono)">go.morpho.org</code> is live: <code style="font-family:var(--mono)">go.morpho.org/'
+      + (cid||'…') + '</code> — same destination, same UTMs applied on redirect.'
+    : 'Short link preview appears here.';
+
+  state.tsv = full ? [
+    $('note').value || cid, camp, src, med, cid, base, full, $('date').value
+  ].join('\t') : '';
+  $('tsv').textContent = state.tsv || '—';
+}
+
+function copy(t, msg){
+  if(!t){ toast('Nothing to copy'); return; }
+  const ta=document.createElement('textarea'); ta.value=t;
+  ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); toast(msg); }catch(e){ toast('Copy failed'); }
+  document.body.removeChild(ta);
+}
+function toast(m){
+  const t=$('toast'); t.textContent=m; t.classList.add('on');
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('on'),1500);
+}
+
+function add(){
+  if(!state.url){ toast('Link is incomplete'); return; }
+  if(registry.some(r=>r.cid===state.cid)){ toast('That utm_content already exists'); return; }
+  registry.push({
+    note:$('note').value || state.cid, camp:kebab($('campaign').value),
+    src:$('source').value, med:$('medium').value, acct:$('account').value || 'brand',
+    cid:state.cid, base:state.base, url:state.url, date:$('date').value,
+    tsv:state.tsv, sync:'local'
+  });
+  save(); drawReg(); toast('Added');
+  syncRow(registry.length - 1);
+}
+
+// ---- Notion sync ----------------------------------------------------------
+async function syncRow(i){
+  const r = registry[i];
+  if(!r) return;
+  const token = localStorage.getItem(LS_TOKEN);
+  if(!token){ r.sync = 'local'; save(); drawReg(); return; }
+  r.sync = 'sending'; drawReg();
+  try{
+    const res = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/dispatches`, {
+      method:'POST',
+      headers:{
+        'Authorization':'Bearer '+token,
+        'Accept':'application/vnd.github+json',
+        'Content-Type':'application/json'
+      },
+      body: JSON.stringify({
+        event_type:'utm-link',
+        client_payload:{ link:{
+          utm_content: r.cid,
+          campaign:    r.camp,
+          source:      r.src,
+          medium:      r.med,
+          account:     r.acct || 'brand',
+          destination: r.base,
+          tagged_url:  r.url,
+          publish_date:r.date || '',
+          notes:       r.note || '',
+          posthog_project: phProject(r.base)
+        }}
+      })
+    });
+    r.sync = res.status === 204 ? 'sent' : 'error ' + res.status;
+    if(res.status === 204) toast('Appending to Notion registry…');
+    else if(res.status === 401 || res.status === 403) toast('GitHub token rejected — check Configure sync');
+    else toast('Notion sync failed (' + res.status + ')');
+  }catch(e){
+    r.sync = 'error network';
+    toast('Notion sync failed — network');
+  }
+  save(); drawReg();
+}
+
+function syncBadge(r, i){
+  if(r.sync === 'sent')    return '<span class="sync-ok">✓ sent</span>';
+  if(r.sync === 'sending') return '<span class="sync-dim">…</span>';
+  if((r.sync||'').startsWith('error'))
+    return `<span class="sync-err">✗ ${esc(r.sync)}</span> <button class="sec sm" onclick="syncRow(${i})">retry</button>`;
+  return `<span class="sync-dim">local only</span>` +
+    (localStorage.getItem(LS_TOKEN) ? ` <button class="sec sm" onclick="syncRow(${i})">send</button>` : '');
+}
+
+function toggleCfg(){
+  const c = $('syncCfg');
+  c.style.display = c.style.display === 'none' ? 'block' : 'none';
+}
+function saveToken(){
+  const v = $('ghToken').value.trim();
+  if(!v){ toast('Paste a token first'); return; }
+  try{ localStorage.setItem(LS_TOKEN, v); }catch(e){ toast('Could not store token'); return; }
+  $('ghToken').value = '';
+  drawSync(); drawReg(); toast('Token saved — new links will sync');
+}
+function clearToken(){
+  localStorage.removeItem(LS_TOKEN);
+  drawSync(); drawReg(); toast('Token cleared');
+}
+function drawSync(){
+  const on = !!localStorage.getItem(LS_TOKEN);
+  $('syncDot').className = 'dot' + (on ? ' on' : '');
+  $('syncState').textContent = on
+    ? 'Notion sync: on — every added link appends to the registry'
+    : 'Notion sync: off — links stay in this browser';
+}
+
+function drawReg(){
+  $('count').textContent = registry.length;
+  $('regBtns').style.display = registry.length ? 'flex' : 'none';
+  if(!registry.length){
+    $('regWrap').innerHTML='<div class="empty">Nothing yet. Build a link above and hit “Add to registry”.</div>';
+    return;
+  }
+  $('regWrap').innerHTML =
+    '<table><tr><th>Post</th><th>Campaign</th><th>utm_content</th><th>Tagged URL</th><th>Notion</th><th></th></tr>' +
+    registry.map((r,i)=>`<tr>
+      <td>${esc(r.note)}<div style="color:var(--faint);font-size:11px">${esc(r.src)} · ${esc(r.med)} · ${esc(r.date)}</div></td>
+      <td class="mono">${esc(r.camp)}</td>
+      <td class="mono">${esc(r.cid)}</td>
+      <td class="mono" style="max-width:300px">${esc(r.url)}</td>
+      <td style="white-space:nowrap">${syncBadge(r,i)}</td>
+      <td><button class="sec sm" onclick="copy(registry[${i}].url,'Copied')">copy</button></td>
+    </tr>`).join('') + '</table>';
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function copyAll(){
+  copy(['Post\tCampaign\tSource\tMedium\tutm_content\tDestination\tTagged URL\tPublish Date']
+    .concat(registry.map(r=>r.tsv)).join('\n'), registry.length+' rows copied');
+}
+function dl(){
+  const q = s => '"' + String(s).replace(/"/g,'""') + '"';
+  const csv = ['Post,Campaign,Source,Medium,utm_content,Tagged URL,Publish Date']
+    .concat(registry.map(r=>[r.note,r.camp,r.src,r.med,r.cid,r.url,r.date].map(q).join(','))).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='morpho-utm-links.csv'; a.click();
+}
+function clr(){
+  registry=[]; save(); drawReg(); toast('Local list cleared — Notion rows untouched');
+}
+
+['host','path','customUrl','source','medium','campaign','account','date','slug','note']
+  .forEach(id=>{ $(id).addEventListener('input',render); $(id).addEventListener('change',render); });
+$('source').addEventListener('change',()=>{ fillMedium(); render(); });
+
+$('date').value = new Date().toISOString().slice(0,10);
+fillMedium();
+render();
+drawSync();
+drawReg();
+</script>
+</body>
+</html>

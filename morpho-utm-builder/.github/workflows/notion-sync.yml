@@ -1,0 +1,78 @@
+name: Append link to Notion registry
+
+# Fired by the UTM Builder page via repository_dispatch. The browser can't
+# call the Notion API directly (no CORS), so the page sends the row here and
+# this job writes it to the UTM Link Registry database.
+on:
+  repository_dispatch:
+    types: [utm-link]
+
+permissions: {}
+
+jobs:
+  append:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Append row to Notion
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          LINK: ${{ toJson(github.event.client_payload.link) }}
+          DATA_SOURCE_ID: 2205a659-a90e-4d33-a0db-b6dcdd84c171
+        run: |
+          set -euo pipefail
+
+          if [ -z "${NOTION_TOKEN}" ]; then
+            echo "::error::NOTION_TOKEN secret is not set. Create a Notion internal integration, share the UTM Link Registry database with it, and add the token as a repo secret named NOTION_TOKEN."
+            exit 1
+          fi
+
+          UTM=$(jq -r '.utm_content // empty' <<<"$LINK")
+          if [ -z "$UTM" ]; then
+            echo "::error::Payload is missing utm_content"
+            exit 1
+          fi
+
+          notion() {
+            curl -sS "$@" \
+              -H "Authorization: Bearer ${NOTION_TOKEN}" \
+              -H "Notion-Version: 2025-09-03" \
+              -H "Content-Type: application/json"
+          }
+
+          # One link, one post: skip if this utm_content is already registered.
+          EXISTING=$(notion -X POST "https://api.notion.com/v1/data_sources/${DATA_SOURCE_ID}/query" \
+            -d "$(jq -n --arg u "$UTM" '{filter:{property:"utm_content",title:{equals:$u}},page_size:1}')")
+          COUNT=$(jq -r '.results | length' <<<"$EXISTING" 2>/dev/null || echo "")
+          if [ "$COUNT" = "" ]; then
+            echo "::error::Could not query the registry: $(jq -r '.message // .' <<<"$EXISTING")"
+            exit 1
+          fi
+          if [ "$COUNT" -gt 0 ]; then
+            echo "Row for '$UTM' already exists — nothing to do."
+            exit 0
+          fi
+
+          BODY=$(jq -n --argjson l "$LINK" --arg ds "$DATA_SOURCE_ID" '
+            {
+              parent: {type: "data_source_id", data_source_id: $ds},
+              properties: (
+                {"utm_content": {title: [{text: {content: $l.utm_content}}]},
+                 "Status": {select: {name: "generated"}}}
+                + (if ($l.campaign        // "") != "" then {"Campaign":        {select: {name: $l.campaign}}}        else {} end)
+                + (if ($l.source          // "") != "" then {"Source":          {select: {name: $l.source}}}          else {} end)
+                + (if ($l.medium          // "") != "" then {"Medium":          {select: {name: $l.medium}}}          else {} end)
+                + (if ($l.account         // "") != "" then {"Account":         {select: {name: $l.account}}}         else {} end)
+                + (if ($l.posthog_project // "") != "" then {"PostHog Project": {select: {name: $l.posthog_project}}} else {} end)
+                + (if ($l.destination     // "") != "" then {"Destination":     {url: $l.destination}}                else {} end)
+                + (if ($l.tagged_url      // "") != "" then {"Tagged URL":      {url: $l.tagged_url}}                 else {} end)
+                + (if ($l.publish_date    // "") != "" then {"Publish Date":    {date: {start: $l.publish_date}}}     else {} end)
+                + (if ($l.notes           // "") != "" then {"Notes":           {rich_text: [{text: {content: $l.notes}}]}} else {} end)
+              )
+            }')
+
+          RESP=$(notion -X POST "https://api.notion.com/v1/pages" -d "$BODY")
+          if [ "$(jq -r '.object' <<<"$RESP")" = "error" ]; then
+            echo "::error::Notion API error: $(jq -r '.message' <<<"$RESP")"
+            exit 1
+          fi
+          echo "Appended '$UTM' → $(jq -r '.url' <<<"$RESP")"
